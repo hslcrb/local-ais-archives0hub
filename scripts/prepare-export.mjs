@@ -1,0 +1,13 @@
+import {mkdir,copyFile,writeFile,readFile} from "node:fs/promises";
+import {parse} from "csv-parse/sync";
+const data="data/local_ai_models_2026-12-05.csv",weights="data/local_ai_direct_weight_files.csv";
+const parseFile=async p=>parse(await readFile(p),{columns:true,bom:true,skip_empty_lines:true});
+const models=await parseFile(data),files=await parseFile(weights);
+const ids=new Set(models.map(m=>m["HF 모델 ID"]));
+if(!models.length||ids.size!==models.length||models.some(m=>!m["HF 모델 ID"]||!m["검증 수준"]))throw Error("Invalid model snapshot");
+if(files.some(w=>!w["모델 ID"]||!w["파일명"]||!/^https:\/\//.test(w["직접 다운로드 URL"])))throw Error("Invalid weight records");
+await mkdir("out/downloads",{recursive:true});
+for(const p of [data,weights,"data/local_ai_model_registry_2026-12-05.xlsx","scripts/refresh_local_ai_registry.py","scripts/build_local_catalog.py","scripts/finalize_catalog.py","docs/research-2026-12-05.md","docs/dev-history.md"])await copyFile(p,"out/downloads/"+p.split("/").at(-1));
+await copyFile("edge/access-guard.mjs","out/_worker.js");
+await writeFile("out/_routes.json",JSON.stringify({version:1,include:["/*"],exclude:[]}));
+console.log("Exported "+models.length+" model records and "+files.length+" file records; all routes guarded.");
