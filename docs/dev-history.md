@@ -23,3 +23,12 @@ Cloudflare Access의 기존 Google IdP와 One-time PIN IdP를 재사용한다. �
 - 지정 호스트의 proxied CNAME 생성 후 TLS validation pending이 발생했다. Pages HTTP 인증서 검증 관련 공식 문서(https://developers.cloudflare.com/pages/configuration/debugging-pages/)를 참고했다. archive 호스트의 /.well-known/acme-challenge/*에 한정한 별도 Access bypass를 구성했다. 모델 데이터, 페이지, 다운로드, JS 등의 실제 서비스 경로에는 적용하지 않으며 앱 Worker의 fail-closed 검증도 제거하지 않았다. API 재시도 직후 일시적 verification error를 반환했지만 재조회에서 hostname verification=active, TLS validation=active, domain status=active를 확인했다. 전체 Access 정책을 해제하지 않았다.
 - 브라우저 로그인과 실제 HTTP E2E 시험은 도구 환경의 DNS/웹 접근 제약으로 완료하지 못했다. 로그인 성공 및 외부 요청 차단 실측은 별도 확인이 필요하다. 대체 호스트 차단은 코드 및 빌드 내 단위 테스트로 검증했다. GitHub 저장소는 작업 전후 공개 상태이고, 웹사이트 접근통제와 GitHub 소스 접근통제는 구별된다.
 - 이 기록 커밋은 main push 이벤트의 자동 배포를 확인하기 위한 실제 문서 변경이기도 하다.
+
+## 2026-12-06 KST / 시스템 라이트·다크 모드 자동 감지
+
+기존 스타일시트는 html의 color-scheme을 light로 고정하고 표 hover·선택 배경, 검증 상태 색상, 상세 패널 오버레이와 그림자를 하드코딩하고 있었다. 사용자 요청에 따라 운영체제/브라우저의 색상 선호도를 페이지 전역에서 자동 추종하도록 바꿨다.
+
+- CSS `prefers-color-scheme: dark` 미디어 쿼리와 `color-scheme: light dark`를 적용했다. 첫 렌더부터 브라우저가 적합한 테마를 선택하고, 시스템 설정 변경도 새로고침 없이 CSS가 반영한다. 별도 토글, 테마 상태 JS, localStorage 및 신규 라이브러리는 사용하지 않는다.
+- 기존 아이보리·먹색 라이트 에디토리얼 팔레트를 유지하고, 다크 모드는 저채도의 검은 종이색·밝은 활자·절제된 테라코타 강조색으로 구성했다. 표 선택 및 hover, 상태 표시, 검색/선택 입력, 상세 패널, 그림자와 오버레이를 공통 CSS 변수에 연결했다. 기본 입력 UI, placeholder, 텍스트 선택, 키보드 focus-visible도 테마에 맞춘다.
+- 두 팔레트의 WCAG 상대휘도 대비 계산을 수행했다. 기존 라이트 보조 글자가 hover 배경에서 4.495:1로 기준에 근소하게 미달하여 #696860으로 조정했다. 수정 후 본문·보조·강조·상태 색상은 종이 및 hover 배경에서 모두 4.5:1 이상이며 입력 경계는 3:1 이상이다. 동일 조건을 `tests/theme.test.mjs`에 등록하여 Cloudflare의 기존 npm test 빌드 단계에서 회귀 검사하도록 구성했다.
+- 이번 변경은 CSS와 테스트, 개발기로 한정한다. 조사 데이터, 21st.dev 표 구조, 접근 정책, JWT 검증, 도메인 및 배포 설정은 변경하지 않았다. 브라우저의 실제 테마 전환 육안 검증은 미수행이다. npm test 및 Next.js 빌드의 실제 결과는 배포 상태 확인 시 별도로 확인한다. 독립 npm run typecheck는 실행하지 않았으며 Next.js build 내 타입 검사로 확인한다.
