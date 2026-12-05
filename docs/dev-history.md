@@ -13,3 +13,13 @@
 Cloudflare Access의 기존 Google IdP와 One-time PIN IdP를 재사용한다. 각각 별도 이메일 Include + login_method Require 정책을 만들었다. 해당 앱 세션은 12시간, App Launcher 미표시, WARP 인증 및 preflight 우회 비활성화로 설정했다. 로그인 이메일과 인증 설정값은 소스에 하드코딩하지 않는다. Cloudflare Pages Git 연동으로 main 기반 static export를 빌드하고 preview 자동 배포는 비활성화한다. GitHub Actions는 사용하지 않는다. Access만 신뢰하는 대신 Pages advanced-mode Worker를 모든 경로에 적용하고 정확한 hostname, HTTPS, JWT 서명·issuer·audience·만료·허용 이메일을 검사한다. 환경 변수가 빠졌거나 검증이 실패하면 정적 파일도 반환하지 않는다. 원본 다운로드 및 Next.js 자산 역시 동일 경로로 보호한다. 다른 Pages 호스트에는 404를 반환한다.
 
 실제 로그인 시험과 배포 상태 확인은 후속 기록에 별도 기재한다. 공개 모델 자료를 저장하는 GitHub 저장소 자체의 접근 권한과 웹사이트 Access 권한은 서로 다르다. 데이터 저장소에 비밀값이나 로그인 정책 원문을 넣지 않는다.
+
+## 2026-12-06 KST / Cloudflare 프로덕션 검증
+
+- 소스 커밋: 0cda6038436e4ec03e5cc14ab8236e1760cec5c0. 최초 production deployment: 0642ba4c-a1dc-4298-8a42-cabca3653cb4. Cloudflare 로그에서 2026-12-05 15:04:26 UTC deploy success를 확인했다.
+- Node 22 / Next.js 16.5.0, TypeScript 검사 및 정적 생성 성공. 접근제어 Node 테스트 2/2 통과(대체 hostname 및 JWT 누락 거절, RSA 서명/issuer/audience/만료/email 검증). 595개 모델·234개 파일 레코드 출력, advanced-mode Worker 컴파일 및 _routes.json 포함 정적 자산 30개 배포 성공. 단독 npm run typecheck는 미실행이나 Next production build 내 TypeScript 검사는 성공했다.
+- Pages의 소스는 이 GitHub 저장소 main. production_deployments_enabled=true, preview_deployment_setting=none, pr_comments_enabled=false. Actions 없이 Cloudflare 자체 빌드로 npm test && npm run build, output out, fail_open=false를 적용했다.
+- Cloudflare Access 앱 및 정확히 두 개의 Allow 정책을 API 재조회하여 확인했다. 각 이메일과 해당 인증 수단의 AND 조건이며 다른 인증 수단과 이메일의 교차 허용 정책은 없다. 추가로 Worker는 해당 앱 JWT와 런타임 허용 이메일을 재검증한다. 계정 주소·환경변수 값은 이 개발기에 저장하지 않는다.
+- 지정 호스트의 proxied CNAME 생성 후 TLS validation pending이 발생했다. Pages HTTP 인증서 검증 관련 공식 문서(https://developers.cloudflare.com/pages/configuration/debugging-pages/)를 참고했다. archive 호스트의 /.well-known/acme-challenge/*에 한정한 별도 Access bypass를 구성했다. 모델 데이터, 페이지, 다운로드, JS 등의 실제 서비스 경로에는 적용하지 않으며 앱 Worker의 fail-closed 검증도 제거하지 않았다. API 재시도 직후 일시적 verification error를 반환했지만 재조회에서 hostname verification=active, TLS validation=active, domain status=active를 확인했다. 전체 Access 정책을 해제하지 않았다.
+- 브라우저 로그인과 실제 HTTP E2E 시험은 도구 환경의 DNS/웹 접근 제약으로 완료하지 못했다. 로그인 성공 및 외부 요청 차단 실측은 별도 확인이 필요하다. 대체 호스트 차단은 코드 및 빌드 내 단위 테스트로 검증했다. GitHub 저장소는 작업 전후 공개 상태이고, 웹사이트 접근통제와 GitHub 소스 접근통제는 구별된다.
+- 이 기록 커밋은 main push 이벤트의 자동 배포를 확인하기 위한 실제 문서 변경이기도 하다.
